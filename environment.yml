@@ -1,4 +1,4 @@
-name: timedp
+name: timecraft
 channels:
   - conda-forge
   - pytorch
@@ -17,18 +17,14 @@ dependencies:
   - pytorch==1.13.0
   - certifi
   - pytorch-cuda=11.7
-  # - kornia
   - packaging=21.3
   - setuptools=69.5.1
   - statsmodels
   - jupyter
   - matplotlib
   - wandb
-  # - opencv
-  # - grad-cam
   - seaborn
   - einops
-  # - joblib
   - tqdm
   - scipy
   - pandas
