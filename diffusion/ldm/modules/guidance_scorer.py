@@ -1,13 +1,12 @@
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT license.
-
 import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import TensorDataset, DataLoader
 from tqdm import tqdm
 import time
-from scipy.stats import truncnorm  # [Added code: 引入truncnorm用于采样]
+from scipy.stats import truncnorm  
 import math
 
 import torch.nn.functional as F
@@ -104,9 +103,6 @@ class GradDotCalculatorformer:
             device=self.device,
         )
         # Accumulate loss for all training samples
-        # data=torch.tensor(train_loader[0])
-
-        # label=torch.tensor(train_loader[1])
         train_loader = DataLoader(train_loader, batch_size=1, shuffle=False)
         for train_inputs, train_labels in tqdm(train_loader):
             if (train_labels == 0 and not self.negative_guidance) or (
@@ -181,58 +177,6 @@ class GradDotCalculatorformer:
         dynamic_scale = self.gd_scale
 
         return dynamic_scale * gd_grad
-
-    def compute_noise_gd(self, test_sample, test_label, t):
-        """
-        Compute gradient of grad-dot using cached training gradients
-        
-        Args:
-            test_sample: single test input tensor
-            test_label: ground truth label for test sample
-        """
-        self.model.eval()
-        test_sample = test_sample.transpose(2, 1)
-        # Prepare test sample
-        test_sample = test_sample.detach().requires_grad_(True)
-        test_sample = test_sample.to(self.device)
-        #test_label = torch.tensor([test_label]).to(self.device)
-        test_label = test_label.to(self.device)
-        # Get test gradient
-        mask = torch.full((test_sample.shape[0], test_sample.shape[1]),
-                          True,
-                          dtype=bool,
-                          device=self.device)
-        ddim_timesteps = torch.tensor([
-            0, 10, 20, 31, 43, 55, 67, 80, 93, 106, 119, 132, 145, 157, 169,
-            179, 187, 193, 197, 199
-        ],
-                                      device=t.device)
-
-        t_ = t.unsqueeze(1)  # [B, 1]
-        diff = torch.abs(ddim_timesteps - t_)  # [B, 20]
-        t_idx = torch.argmin(diff, dim=1)
-        test_output = self.model(test_sample, mask, None, None, t_idx=t_idx)
-        test_loss = self.criterion(test_output, test_label)
-        test_grads = torch.autograd.grad(test_loss,
-                                         self.model.parameters(),
-                                         create_graph=True,
-                                         allow_unused=True)
-        filtered = [(p, g) for p, g in zip(self.model.parameters(), test_grads)
-                    if g is not None]
-        if not filtered:
-            raise ValueError("No parameter received gradient!")
-        filtered_params, filtered_grads = zip(*filtered)
-        test_grads = self._normalize_gradients(filtered_grads)
-        total_dot = sum((test_g * cached_g).sum() for test_g, cached_g in zip(
-            test_grads[:74], self.cached_train_grads[:74]))
-        # Get gradient w.r.t test_sample
-        grad_wrt_sample = torch.autograd.grad(total_dot,
-                                              test_sample,
-                                              create_graph=False)[0]
-        #mmd_grad=self.compute_mmd_grad(test_sample)[0].squeeze(0).transpose(2,1)
-        gd_grad = grad_wrt_sample.squeeze(0).transpose(2, 1)
-        torch.cuda.empty_cache()
-        return gd_grad * 1e7
 
     def compute_influence(self, test_sample, test_label, t):
         """
