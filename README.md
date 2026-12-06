@@ -328,3 +328,10 @@ Any use of third-party trademarks or logos are subject to those third-party's po
 
 
 
+
+
+## 📄 License
+![License-MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+[MIT](https://opensource.org/licenses/MIT)
+MIT © https://github.com/bprofirovan
+> If useful, please ⭐ Star.
